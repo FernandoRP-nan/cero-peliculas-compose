@@ -44,6 +44,16 @@ cero-peliculas-compose/
         └── security.cpp
 ```
 
+## Decisiones técnicas
+
+- **Modularización acotada.** El proyecto se divide en `:app` y `:security`; dentro de `:app` la separación es por capas y feature (`data`, `domain`, `feature/movies`, `feature/coffe`) en lugar de un módulo Gradle por feature. Para el tamaño actual del proyecto eso mantiene tiempos de build y configuración simples, y deja la frontera nativa —la que sí tiene requisitos de compilación distintos— como módulo independiente.
+- **DTOs que no llegan a la UI.** `MovieRepositoryImpl` mapea la respuesta de TMDB a modelos de dominio (`Movie`) y la presentación consume un caso de uso (`GetPopularMoviesUseCase`) cuyo resultado el ViewModel expone como `StateFlow<MovieUiState>` con estados tipados (`Loading`, `Success`, `Empty`, `Error`). La pantalla no conoce Retrofit ni el formato de la API.
+- **Conectividad comprobada antes de pedir datos.** Un `NetworkMonitor` basado en `ConnectivityManager` permite al ViewModel distinguir «sin conexión» de un error de red genérico y mostrar el estado adecuado sin lanzar la petición.
+- **La API key vive fuera del repo.** El token de TMDB se lee de `local.properties`, Gradle lo inyecta en `BuildConfig` y un interceptor OkHttp (`ApiKeyInterceptor`) añade el header `Authorization: Bearer` en un solo punto, en lugar de repetirlo en cada llamada de la API. Si la clave no está configurada, el interceptor falla con un mensaje claro.
+- **Room con alcance deliberadamente pequeño.** La base local solo persiste `UserEntity`; el catálogo de películas no se cachea en Room y cada carga va a la API de TMDB. Es el estado actual del proyecto: la persistencia local está preparada (Hilt + Room) pero todavía no se usa como caché offline del catálogo.
+- **NDK como ejemplo aislado, no como caja fuerte.** El módulo `:security` compila código C++ con CMake y lo expone vía JNI (`NativeLib.stringFromJNI()`). Su propósito es demostrar la integración nativa; no guarda secretos ni la API key, porque una clave embebida en un `.so` sigue siendo extraíble.
+- **Imágenes con Coil.** Los pósters se cargan con `AsyncImage` de Coil Compose a partir de la URL que se construye desde `poster_path`, delegando caché y decodificación a la librería en lugar de gestionar bitmaps a mano.
+
 ## Ramas
 
 | Rama | Descripción |
